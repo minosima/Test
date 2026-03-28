@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>貸しスペース番号メモ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+  html, body { 
+    touch-action: manipulation; 
+    overflow-x: hidden; /* 横揺れ防止 */
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", sans-serif;
+    margin: 0; 
+    padding: 16px 60px 16px 16px; /* 右側に44px〜60px程度のスペースを確保 */
+    background: #f2f2f7;
+  }
+
+  /* スクロール操作用スペースの帯 */
+  .scroll-guide {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 44px; /* 指でなぞりやすい幅 */
+    height: 100%;
+    background: rgba(0, 0, 0, 0.05); /* 視覚的に場所がわかる程度の薄いグレー */
+    border-left: 1px solid rgba(0, 0, 0, 0.1);
+    z-index: 9999;
+    pointer-events: auto; /* ここを触ってスクロール可能にする */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  /* 帯の中に「スクロール」という文字やアイコンを入れる場合（任意） */
+  .scroll-guide::after {
+    content: "SCROLL";
+    writing-mode: vertical-rl;
+    font-size: 10px;
+    color: #888;
+    letter-spacing: 4px;
+  }
+  .card {
+    background:#fff; padding:20px; border-radius:18px;
+    box-shadow:0 4px 12px rgba(0,0,0,0.08); margin-bottom:24px;
+  }
+
+  video, img { 
+    width:100%; 
+    aspect-ratio: 1 / 1; 
+    object-fit: cover; 
+    border-radius: 12px; 
+    display: none; 
+    background: #000;
+  }
+
+  button {
+    width:100%; padding:14px; margin-top:12px; font-size:17px;
+    font-weight:600; border:none; border-radius:12px;
+    background:#007aff; color:white;
+  }
+
+  textarea {
+    width: 100%; padding: 12px; font-size: 20px; font-weight: 600;
+    border-radius: 12px; box-sizing: border-box; 
+    background-color: #e3f2fd; border: 2px solid #90caf9; color: #0d47a1; outline: none;
+  }
+
+  textarea:focus { border-color: #42a5f5; background-color: #eef7fe; }
+
+  .keypad {
+    display:grid; grid-template-columns:repeat(3,1fr);
+    gap:12px; margin-top:12px;
+  }
+
+  .keypad button {
+    background: #d9fdd3; color: #0a7d32; font-size: 20px; height: 40px; padding: 0;
+    border-radius: 10px; border: 1px solid #b7e6b0; display: flex; align-items: center; justify-content: center;
+  }
+  
+  .clear-key { background:#ff9500 !important; color:white !important; border:none !important; }
+
+  .item {
+    background:#fff; padding:16px; border-radius:16px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.06); margin-bottom:16px;
+  }
+
+  .item.grayed { opacity:0.4; }
+
+  .time-buttons { display:flex; flex-wrap:wrap; gap:8px; }
+  .time-buttons button {
+    flex:1; min-width:80px; padding:10px 0;
+    background:#fff2cc; color:#0a7d32;
+    border-radius:10px; border:1px solid #b7e6b0; font-weight:600;
+  }
+
+  #clearTime { background:#ff9500; color:white; border:none; }
+  
+  .bg-light-red { background: #ffd6d6 !important; color: #8b0000 !important; border-color: #ffb3b3 !important; }
+  .bg-light-blue { background: #d6eaff !important; color: #004085 !important; border-color: #b3d7ff !important; }
+  .bg-light-purple { background: #f3e5f5 !important; color: #4a148c !important; border-color: #e1bee7 !important; }
+
+  .total-time-box {
+    background-color: #e8f5e9; border: 2px solid #a5d6a7; border-radius: 12px;
+    padding: 10px 15px; margin: 15px 0; display: flex; justify-content: center; align-items: baseline; gap: 10px;
+  }
+
+  .total-time-label { font-size: 16px; color: #2e7d32; font-weight: 600; }
+  #totalTime { font-size: 24px; font-weight: 800; color: #1b5e20; }
+
+  #customModal {
+    display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;
+  }
+  .modal-content {
+    background: white; padding: 24px; border-radius: 20px; width: 85%; max-width: 320px; text-align: center;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+  }
+  .modal-message { font-size: 17px; margin-bottom: 20px; font-weight: 600; color: #333; line-height: 1.4; }
+  .modal-buttons { display: flex; gap: 12px; }
+  .modal-buttons button { margin: 0; flex: 1; }
+  #modalCancel { background: #8e8e93; }
+
+  /* ドラム式選択と保存ボタンのレイアウト */
+  .alarm-save-row {
+    display: flex; gap: 10px; margin-top: 12px; align-items: center;
+  }
+  .drum-select-box {
+    flex: 1; background: #fff; padding: 10px; border-radius: 12px; border: 1px solid #ccc; position: relative;
+  }
+  #alarmBeforeMin {
+    width: 100%; font-size: 18px; border: none; background: transparent; font-weight: bold;
+    color: #007aff; -webkit-appearance: none; text-align: center; outline: none;
+  }
+</style>
+</head>
+<body>
+<div class="scroll-guide"></div>
+<div id="customModal">
+  <div class="modal-content">
+    <div id="modalMsg" class="modal-message"></div>
+    <div class="modal-buttons">
+      <button id="modalCancel">キャンセル</button>
+      <button id="modalOk">OK</button>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div id="camera-container">
+    <video id="camera" autoplay playsinline></video>
+    <button id="shootBtn">カメラ起動</button>
+  </div>
+  <canvas id="canvas" style="display:none;"></canvas>
+  <img id="preview" alt="preview">
+
+  <br>
+  <textarea id="note" rows="1" placeholder="番号等メモ (テンキー入力可)"></textarea>
+
+  <div class="keypad">
+    <button class="key">1</button><button class="key">2</button><button class="key">3</button>
+    <button class="key">4</button><button class="key">5</button><button class="key">6</button>
+    <button class="key">7</button><button class="key">8</button><button class="key">9</button>
+    <button class="key">0</button>
+    <button id="keyClear" class="key clear-key">クリア</button>
+    <div></div>
+  </div>
+
+  <div class="total-time-box">
+    <span class="total-time-label">追加料金開始</span>
+    <span id="totalTime">0分</span>
+  </div>
+
+  <div class="time-buttons">
+    <button class="tbtn bg-light-red" data-min="120">+120分</button>
+    <button class="tbtn bg-light-blue" data-min="60">+60分</button>
+    <button class="tbtn bg-light-purple" data-min="30">+30分</button>
+    <button class="tbtn" data-type="day">+1日</button>
+    <button class="tbtn" data-min="10">+10分</button>
+    <button class="tbtn" data-min="5">+5分</button>
+    <button id="clearTime">クリア</button>
+  </div>
+
+  <div class="alarm-save-row">
+    <div class="drum-select-box">
+      <select id="alarmBeforeMin">
+        <option value="0">0分前</option>
+        <option value="1">1分前</option>
+        <option value="3">3分前</option>
+        <option value="5">5分前</option>
+        <option value="10" selected>10分前</option>
+        <option value="15">15分前</option>
+        <option value="20">20分前</option>
+        <option value="30">30分前</option>
+        <option value="60">60分前</option>
+      </select>
+      <div style="position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 10px; color: #888;">▼</div>
+    </div>
+    <button id="saveBtn" style="flex: 1.5; margin-top: 0; background: #28a745;">保存 ＋ アラーム</button>
+  </div>
+</div>
+
+<h2>保存済み</h2>
+<div id="list"></div>
+
+<script>
+const KEY = 'parkingLockerMemo';
+let cameraStream = null;
+let cameraActive = false;
+let freeMinutes = 0;
+
+function showModal(msg, showCancel = true) {
+  return new Promise((resolve) => {
+    const modal = document.getElementById('customModal');
+    const msgEl = document.getElementById('modalMsg');
+    const okBtn = document.getElementById('modalOk');
+    const cancelBtn = document.getElementById('modalCancel');
+    msgEl.innerText = msg;
+    modal.style.display = 'flex';
+    cancelBtn.style.display = showCancel ? 'block' : 'none';
+    const handleOk = () => { cleanup(); resolve(true); };
+    const handleCancel = () => { cleanup(); resolve(false); };
+    function cleanup() {
+      modal.style.display = 'none';
+      okBtn.removeEventListener('click', handleOk);
+      cancelBtn.removeEventListener('click', handleCancel);
+    }
+    okBtn.addEventListener('click', handleOk);
+    cancelBtn.addEventListener('click', handleCancel);
+  });
+}
+
+function getDaysInCurrentMonth() {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+}
+
+function formatDuration(minutes) {
+  const daysInMonth = getDaysInCurrentMonth();
+  const MONTH = daysInMonth * 1440;
+  const WEEK = 7 * 1440;
+  const DAY = 1440;
+  const HOUR = 60;
+  let m = minutes;
+  const months = Math.floor(m / MONTH); m %= MONTH;
+  const weeks = Math.floor(m / WEEK); m %= WEEK;
+  const days = Math.floor(m / DAY); m %= DAY;
+  const hours = Math.floor(m / HOUR); m %= HOUR;
+  let text = "";
+  if (months > 0) text += `${months}ヶ月`;
+  if (weeks > 0)  text += `${weeks}週`;
+  if (days > 0)   text += `${days}日`;
+  if (hours > 0)  text += `${hours}時間`;
+  text += `${m}分`;
+  return text;
+}
+
+function updateTimeDisplay() {
+  document.getElementById('totalTime').textContent = formatDuration(freeMinutes)+ "後";
+}
+
+function fastClick(selector) {
+  document.querySelectorAll(selector).forEach(el => {
+    el.addEventListener("touchstart", e => { e.preventDefault(); el.click(); });
+  });
+}
+
+async function startCamera() {
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    camera.srcObject = cameraStream;
+    camera.style.display = "block";
+    preview.style.display = "none";
+    cameraActive = true;
+    shootBtn.textContent = "撮影する";
+  } catch (err) { showModal("カメラが使えません: " + err, false); }
+}
+
+document.querySelectorAll(".key").forEach(btn => {
+  btn.addEventListener("click", () => { note.value += btn.textContent; });
+});
+keyClear.addEventListener("click", () => { note.value = ""; });
+
+function addTime(min) {
+  freeMinutes += min;
+  updateTimeDisplay();
+}
+
+document.querySelectorAll(".tbtn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const type = btn.dataset.type;
+    if (type === "day") { addTime(1440); return; }
+    addTime(parseInt(btn.dataset.min));
+  });
+});
+
+clearTime.addEventListener("click", () => { freeMinutes = 0; updateTimeDisplay(); });
+
+shootBtn.addEventListener("click", async () => {
+  if (!cameraActive) { await startCamera(); return; }
+  if (camera.videoWidth) {
+    const size = 640;
+    canvas.width = size; canvas.height = size;
+    const vw = camera.videoWidth;
+    const vh = camera.videoHeight;
+    const minSize = Math.min(vw, vh);
+    const sx = (vw - minSize) / 2;
+    const sy = (vh - minSize) / 2;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(camera, sx, sy, minSize, minSize, 0, 0, size, size);
+    preview.src = canvas.toDataURL("image/jpeg", 0.8);
+    preview.style.display = "block";
+    camera.style.display = "none";
+  }
+  if (cameraStream) cameraStream.getTracks().forEach(t => t.stop());
+  cameraActive = false;
+  shootBtn.textContent = "再撮影";
+});
+
+// 保存 + アラーム計算ロジック
+// --- 追加：OS判定とアラーム実行関数 ---
+function setDeviceAlarm(paidStartTimeDate, alarmBeforeMin) {
+  const alarmTime = new Date(paidStartTimeDate.getTime() - alarmBeforeMin * 60000);
+  const ua = navigator.userAgent.toLowerCase();
+
+  if (/iphone|ipad|ipod/.test(ua)) {
+    // iOS: ショートカットを呼び出し
+    const timeString = alarmTime.toLocaleString("ja-JP").replace(/\//g, '-');
+    const url = `shortcuts://run-shortcut?name=SetParkingAlarm&input=${encodeURIComponent(timeString)}`;
+    window.location.href = url;
+  } else if (/android/.test(ua)) {
+    // Android: インテントで時計アプリのアラーム設定を開く
+    const hours = alarmTime.getHours();
+    const minutes = alarmTime.getMinutes();
+    // SKIP_UI=false にすることで設定画面を確認させてから保存させる
+    const intentUrl = `intent://platform_alarms/set_alarm?android.intent.extra.alarm.HOUR=${hours}&android.intent.extra.alarm.MINUTES=${minutes}&android.intent.extra.alarm.SKIP_UI=false#Intent;scheme=android-desktop;package=com.google.android.deskclock;end`;
+    window.location.href = intentUrl;
+  } else {
+    alert("このデバイスは自動アラーム設定に対応していません。");
+  }
+}
+saveBtn.addEventListener("click", async () => {
+  const dataUrl = (preview.style.display === "block") ? preview.src : "";
+  const noteText = note.value.trim();
+  const alarmBefore = parseInt(document.getElementById('alarmBeforeMin').value);
+
+  if (!dataUrl && !noteText) {
+    await showModal("写真またはメモを入力してください", false);
+    return;
+  }
+
+  if (freeMinutes === 0) {
+    const isOk = await showModal("合計時間が0分ですが、このまま保存してもよろしいですか？");
+    if (!isOk) return;
+  }
+  
+  const now = Date.now();
+  const paidStartTimeDate = new Date(now + freeMinutes * 60000);
+  const items = JSON.parse(localStorage.getItem(KEY) || "[]");
+  
+  items.push({
+    dataUrl,
+    note: noteText,
+    timestamp: new Date(now).toLocaleString("ja-JP"),
+    paidStart: paidStartTimeDate.toLocaleString("ja-JP"),
+    paidStartTimeMS: paidStartTimeDate.getTime(), // 再設定用にミリ秒でも保持しておくと楽です
+    durationText: formatDuration(freeMinutes),
+    deleted: false
+  });
+  localStorage.setItem(KEY, JSON.stringify(items));
+
+  // アラーム実行関数の呼び出し
+  setDeviceAlarm(paidStartTimeDate, alarmBefore);
+
+  // リセット処理
+  note.value = "";
+  freeMinutes = 0;
+  preview.src = "";
+  preview.style.display = "none";
+  updateTimeDisplay();
+  loadItems();
+});
+
+function loadItems() {
+  const listEl = document.getElementById("list");
+  listEl.innerHTML = "";
+  const items = JSON.parse(localStorage.getItem(KEY) || "[]");
+  items.forEach((item, index) => {
+    const div = document.createElement("div");
+    div.className = "item";
+    if (item.deleted) div.classList.add("grayed");
+    
+    if (item.dataUrl) {
+      const img = document.createElement("img");
+      img.src = item.dataUrl; img.style.display = "block";
+      div.appendChild(img);
+    }
+    
+    div.innerHTML += `
+      <p>メモ: ${item.note || "(なし)"}</p>
+      <p>入庫時刻: ${item.timestamp}</p>
+      <p>無料・基本料金時間: ${item.durationText}</p>
+      <p>有料・課金開始時間: ${item.paidStart}</p>
+    `;
+
+    const btnContainer = document.createElement("div");
+    btnContainer.style.display = "flex"; btnContainer.style.gap = "8px";
+
+    if (!item.deleted) {
+      const alarmBtn = document.createElement("button");
+      alarmBtn.innerHTML = "⏰ アラーム再設定";
+      alarmBtn.style.background = "#5856d6";
+      alarmBtn.addEventListener("click", () => {
+        const targetDate = new Date(item.paidStartTimeMS || item.paidStart.replace(/-/g, '/'));
+        const alarmBefore = parseInt(document.getElementById('alarmBeforeMin').value);
+        setDeviceAlarm(targetDate, alarmBefore);
+      });
+      btnContainer.appendChild(alarmBtn);
+
+      const delBtn = document.createElement("button");
+      delBtn.textContent = "削除";
+      delBtn.addEventListener("click", () => {
+        item.deleted = true;
+        localStorage.setItem(KEY, JSON.stringify(items));
+        loadItems();
+      });
+      btnContainer.appendChild(delBtn);
+    } else {
+      const undoBtn = document.createElement("button");
+      undoBtn.textContent = "戻す"; undoBtn.style.background = "#8e8e93";
+      undoBtn.addEventListener("click", () => {
+        item.deleted = false;
+        localStorage.setItem(KEY, JSON.stringify(items));
+        loadItems();
+      });
+      btnContainer.appendChild(undoBtn);
+    }
+    div.appendChild(btnContainer);
+    listEl.appendChild(div);
+  });
+}
+
+loadItems();
+updateTimeDisplay();
+fastClick("button, .key");
+</script>
+</body>
+</html>

@@ -333,8 +333,10 @@ function setDeviceAlarm(paidStartTimeDate, alarmBeforeMin) {
     // Android: インテントで時計アプリのアラーム設定を開く
     const hours = alarmTime.getHours();
     const minutes = alarmTime.getMinutes();
-    // SKIP_UI=false にすることで設定画面を確認させてから保存させる
-    const intentUrl = `intent://platform_alarms/set_alarm?android.intent.extra.alarm.HOUR=${hours}&android.intent.extra.alarm.MINUTES=${minutes}&android.intent.extra.alarm.SKIP_UI=false#Intent;scheme=android-desktop;package=com.google.android.deskclock;end`;
+    
+    // パラメータを確実に渡すためのインテント形式
+    const intentUrl = `intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=${hours};i.android.intent.extra.alarm.MINUTES=${minutes};b.android.intent.extra.alarm.SKIP_UI=false;end`;
+    
     window.location.href = intentUrl;
   } else {
     alert("このデバイスは自動アラーム設定に対応していません。");

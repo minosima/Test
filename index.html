@@ -330,12 +330,11 @@ function setDeviceAlarm(paidStartTimeDate, alarmBeforeMin) {
     const url = `shortcuts://run-shortcut?name=SetParkingAlarm&input=${encodeURIComponent(timeString)}`;
     window.location.href = url;
   } else if (/android/.test(ua)) {
-    // Android: インテントで時計アプリのアラーム設定を開く
     const hours = alarmTime.getHours();
     const minutes = alarmTime.getMinutes();
     
-    // パラメータを確実に渡すためのインテント形式
-    const intentUrl = `intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=${hours};i.android.intent.extra.alarm.MINUTES=${minutes};b.android.intent.extra.alarm.SKIP_UI=false;end`;
+    // 最もシンプルで互換性の高いAndroidアラーム設定URL
+    const intentUrl = `android-app://com.google.android.deskclock/#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=${hours};i.android.intent.extra.alarm.MINUTES=${minutes};b.android.intent.extra.alarm.SKIP_UI=false;end`;
     
     window.location.href = intentUrl;
   } else {
